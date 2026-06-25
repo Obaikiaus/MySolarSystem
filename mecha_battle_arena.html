@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Genesis: Arena Battle</title>
+    <style>
+        :root {
+            --eva-color: #7cfc00; /* Neon Green */
+            --eva-secondary: #9400d3; /* Purple */
+            --alien-color: #ff0055; /* Alien Red */
+            --alien-secondary: #00ffff; /* Cyan */
+            --bg-color: #050510;
+            --grid-color: rgba(0, 255, 255, 0.1);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Courier New', Courier, monospace;
+            color: white;
+            user-select: none;
+        }
+
+        /* CRT Scanline Effect */
+        body::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 10;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background-image: 
+                linear-gradient(var(--grid-color) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+            background-size: 40px 40px;
+            perspective: 1000px;
+            overflow: hidden;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            z-index: 20;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .hud-panel {
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid white;
+            padding: 15px;
+            width: 300px;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+            transform: skewX(-10deg);
+        }
+
+        .hud-title {
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .health-bar-container {
+            width: 100%;
+            height: 20px;
+            background: #333;
+            border: 1px solid #fff;
+            position: relative;
+        }
+
+        .health-fill {
+            height: 100%;
+            width: 100%;
+            transition: width 0.2s ease-out;
+        }
+
+        #p1-health .health-fill { background: var(--eva-color); box-shadow: 0 0 10px var(--eva-color); }
+        #p2-health .health-fill { background: var(--alien-color); box-shadow: 0 0 10px var(--alien-color); }
+
+        #controls-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            background: rgba(0,0,0,0.8);
+            padding: 10px 20px;
+            border: 1px solid #fff;
+            z-index: 20;
+            font-size: 0.9rem;
+        }
+
+        .key {
+            display: inline-block;
+            background: #fff;
+            color: #000;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin: 0 2px;
+        }
+
+        /* Menu Screen */
+        #menu-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        h1 {
+            font-size: 4rem;
+            text-shadow: 4px 4px 0px var(--eva-secondary), -2px -2px 0px var(--alien-color);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            font-style: italic;
+        }
+
+        button {
+            background: transparent;
+            color: white;
+            border: 2px solid white;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-family: inherit;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            transform: skewX(-10deg);
+        }
+
+        button:hover {
+            background: white;
+            color: black;
+            box-shadow: 0 0 20px white;
+        }
+
+        /* Characters */
+        .character {
+            position: absolute;
+            width: 60px;
+            height: 100px;
+            transform-style: preserve-3d;
+            transition: transform 0.1s linear;
+            will-change: transform, left, top;
+        }
+
+        /* EVA Unit Design (CSS Art) */
+        .eva-sprite {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        .eva-head {
+            position: absolute; top: 0; left: 15px; width: 30px; height: 25px;
+            background: var(--eva-color);
+            clip-path: polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%);
+            box-shadow: 0 0 10px var(--eva-color);
+        }
+        .eva-eye {
+            position: absolute; top: 10px; left: 5px; width: 20px; height: 4px;
+            background: #ff0000;
+            box-shadow: 0 0 5px #ff0000;
+        }
+        .eva-body {
+            position: absolute; top: 25px; left: 10px; width: 40px; height: 45px;
+            background: var(--eva-secondary);
+            border-left: 5px solid var(--eva-color);
+            border-right: 5px solid var(--eva-color);
+        }
+        .eva-arm-l, .eva-arm-r {
+            position: absolute; top: 25px; width: 12px; height: 50px;
+            background: var(--eva-color);
+        }
+        .eva-arm-l { left: -5px; transform: rotate(10deg); }
+        .eva-arm-r { right: -5px; transform: rotate(-10deg); }
+        .eva-leg-l, .eva-leg-r {
+            position: absolute; top: 70px; width: 14px; height: 30px;
+            background: var(--eva-secondary);
+            border: 2px solid var(--eva-color);
+        }
+        .eva-leg-l { left: 10px; }
+        .eva-leg-r { right: 10px; }
+
+        /* Alien Design (CSS Art) */
+        .alien-sprite {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        .alien-head {
+            position: absolute; top: 0; left: 10px; width: 40px; height: 30px;
+            background: var(--alien-color);
+            border-radius: 50% 50% 10% 10%;
+            box-shadow: 0 0 15px var(--alien-color);
+        }
+        .alien-eye {
+            position: absolute; top: 10px; width: 10px; height: 10px;
+            background: #000;
+            border-radius: 50%;
+            border: 2px solid var(--alien-secondary);
+        }
+        .alien-eye.left { left: 8px; }
+        .alien-eye.right { right: 8px; }
+        .alien-body {
+            position: absolute; top: 25px; left: 15px; width: 30px; height: 50px;
+            background: var(--alien-secondary);
+            clip-path: polygon(20% 0%, 80% 0%, 100% 80%, 50% 100%, 0% 80%);
+            opacity: 0.9;
+        }
+        .alien-arm {
+            position: absolute; top: 30px; width: 40px; height: 8px;
+            background: var(--alien-color);
+        }
+        .alien-arm.l { left: -20px; transform: rotate(20deg); }
+        .alien-arm.r { right: -20px; transform: rotate(-20deg); }
+        .alien-leg {
+            position: absolute; top: 60px; width: 8px; height: 40px;
+            background: var(--alien-color);
+        }
+        .alien-leg.l { left: 15px; transform: rotate(15deg); }
+        .alien-leg.r { right: 15px; transform: rotate(-15deg); }
+
+        /* Animations */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        .floating { animation: float 2s infinite ease-in-out; }
+
+        /* Projectiles */
+        .projectile {
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            z-index: 5;
+            box-shadow: 0 0 10px currentColor;
+        }
+        .proj-eva { background: var(--eva-color); color: var(--eva-color); }
+        .proj-alien { background: var(--alien-color); color: var(--alien-color); }
+        .proj-special { width: 30px; height: 30px; filter: blur(2px); }
+
+        /* Damage Numbers */
+        .damage-text {
+            position: absolute;
+            color: #fff;
+            font-weight: bold;
+            font-size: 1.5rem;
+            text-shadow: 2px 2px 0 #000;
+            animation: floatUp 1s forwards;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
+        }
+
+        /* Explosion */
+        .explosion {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle, #fff, #ffaa00, transparent);
+            border-radius: 50%;
+            animation: expandFade 0.5s forwards;
+            z-index: 6;
+        }
+
+        @keyframes expandFade {
+            0% { transform: scale(0.5); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- UI Layer -->
+    <div id="ui-layer">
+        <div class="hud-panel">
+            <div class="hud-title" style="color: var(--eva-color)">EVA UNIT-01</div>
+            <div class="health-bar-container">
+                <div id="p1-health" class="health-fill"></div>
+            </div>
+            <div style="margin-top:5px; font-size: 0.8rem;">SYNC RATIO: <span id="sync-ratio">100</span>%</div>
+        </div>
+        
+        <div class="hud-panel" style="text-align: right;">
+            <div class="hud-title" style="color: var(--alien-color)">ANGEL TYPE-03</div>
+            <div class="health-bar-container">
+                <div id="p2-health" class="health-fill"></div>
+            </div>
+            <div style="margin-top:5px; font-size: 0.8rem;">A.T. FIELD: <span id="at-field">100</span>%</div>
+        </div>
+    </div>
+
+    <div id="controls-hint">
+        MOVE: <span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span> | 
+        ATTACK: <span class="key">Right Ctrl</span> | 
+        SPECIAL: <span class="key">Num 0</span>
+    </div>
+
+    <!-- Game Entities will be injected here -->
+    <div id="entities-layer"></div>
+</div>
+
+<!-- Menu -->
+<div id="menu-screen">
+    <h1>NEON BATTLE ARENA</h1>
+    <button onclick="startGame('pve')">Player vs CPU</button>
+    <button onclick="startGame('pvp')">Player vs Player (Local)</button>
+    <div style="margin-top: 20px; color: #aaa; font-size: 0.9rem;">
+        P1 Controls: Arrows + Right Ctrl + Num0<br>
+        P2 Controls (PvP): W/A/S/D + Left Ctrl + Space
+    </div>
+</div>
+
+<script>
+    // Game Configuration
+    const CONFIG = {
+        speed: 5,
+        friction: 0.9,
+        fireRate: 15, // frames between shots
+        specialCooldown: 120,
+        arenaWidth: window.innerWidth,
+        arenaHeight: window.innerHeight
+    };
+
+    // State
+    let gameRunning = false;
+    let mode = 'pve'; // pve or pvp
+    let entities = [];
+    let projectiles = [];
+    let particles = [];
+    let keys = {};
+    let frameCount = 0;
+
+    // Input Handling
+    window.addEventListener('keydown', (e) => keys[e.code] = true);
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    class Entity {
+        constructor(x, y, type, isPlayer1) {
+            this.x = x;
+            this.y = y;
+            this.vx = 0;
+            this.vy = 0;
+            this.type = type; // 'eva' or 'alien'
+            this.isPlayer1 = isPlayer1;
+            this.health = 100;
+            this.maxHealth = 100;
+            this.facing = isPlayer1 ? 1 : -1; // 1 = right, -1 = left
+            this.cooldown = 0;
+            this.specialCooldown = 0;
+            this.element = this.createDOM();
+            this.updateDOM();
+            document.getElementById('entities-layer').appendChild(this.element);
+        }
+
+        createDOM() {
+            const div = document.createElement('div');
+            div.className = 'character floating';
+            
+            if (this.type === 'eva') {
+                div.innerHTML = `
+                    <div class="eva-sprite">
+                        <div class="eva-head"><div class="eva-eye"></div></div>
+                        <div class="eva-body"></div>
+                        <div class="eva-arm-l"></div><div class="eva-arm-r"></div>
+                        <div class="eva-leg-l"></div><div class="eva-leg-r"></div>
+                    </div>
+                `;
+            } else {
+                div.innerHTML = `
+                    <div class="alien-sprite">
+                        <div class="alien-head">
+                            <div class="alien-eye left"></div>
+                            <div class="alien-eye right"></div>
+                        </div>
+                        <div class="alien-body"></div>
+                        <div class="alien-arm l"></div><div class="alien-arm r"></div>
+                        <div class="alien-leg l"></div><div class="alien-leg r"></div>
+                    </div>
+                `;
+            }
+            return div;
+        }
+
+        updateDOM() {
+            this.element.style.left = `${this.x}px`;
+            this.element.style.top = `${this.y}px`;
+            // Flip sprite based on facing direction
+            const scaleX = this.facing;
+            this.element.style.transform = `scaleX(${scaleX})`;
+            
+            // Update Health Bars
+            if (this.isPlayer1) {
+                const pct = (this.health / this.maxHealth) * 100;
+                document.getElementById('p1-health').style.width = `${Math.max(0, pct)}%`;
+                document.getElementById('sync-ratio').innerText = Math.floor(pct);
+            } else {
+                const pct = (this.health / this.maxHealth) * 100;
+                document.getElementById('p2-health').style.width = `${Math.max(0, pct)}%`;
+                document.getElementById('at-field').innerText = Math.floor(pct);
+            }
+        }
+
+        move(dx, dy) {
+            this.vx += dx * 0.5;
+            this.vy += dy * 0.5;
+            
+            // Cap speed
+            const speed = Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+            if (speed > CONFIG.speed) {
+                const ratio = CONFIG.speed / speed;
+                this.vx *= ratio;
+                this.vy *= ratio;
+            }
+
+            this.x += this.vx;
+            this.y += this.vy;
+
+            // Friction
+            this.vx *= CONFIG.friction;
+            this.vy *= CONFIG.friction;
+
+            // Boundaries
+            if (this.x < 0) { this.x = 0; this.vx = 0; }
+            if (this.x > CONFIG.arenaWidth - 60) { this.x = CONFIG.arenaWidth - 60; this.vx = 0; }
+            if (this.y < 0) { this.y = 0; this.vy = 0; }
+            if (this.y > CONFIG.arenaHeight - 100) { this.y = CONFIG.arenaHeight - 100; this.vy = 0; }
+
+            // Update facing based on movement
+            if (dx > 0) this.facing = 1;
+            if (dx < 0) this.facing = -1;
+
+            this.updateDOM();
+        }
+
+        shoot(isSpecial = false) {
+            if (isSpecial) {
+                if (this.specialCooldown > 0) return;
+                this.specialCooldown = CONFIG.specialCooldown;
+                createProjectile(this.x + 30, this.y + 30, this.facing, this.type, true);
+                createExplosion(this.x + 30, this.y + 30, '#fff');
+            } else {
+                if (this.cooldown > 0) return;
+                this.cooldown = CONFIG.fireRate;
+                createProjectile(this.x + 30, this.y + 30, this.facing, this.type, false);
+            }
+        }
+
+        takeDamage(amount) {
+            this.health -= amount;
+            this.updateDOM();
+            showDamage(this.x, this.y, amount);
+            createExplosion(this.x + 30, this.y + 50, this.type === 'eva' ? '#7cfc00' : '#ff0055');
+            
+            if (this.health <= 0) {
+                endGame(this.isPlayer1 ? 'P2 Wins!' : 'P1 Wins!');
+            }
+        }
+    }
+
+    function createProjectile(x, y, direction, type, isSpecial) {
+        const proj = document.createElement('div');
+        proj.className = `projectile ${type === 'eva' ? 'proj-eva' : 'proj-alien'} ${isSpecial ? 'proj-special' : ''}`;
+        proj.style.left = `${x}px`;
+        proj.style.top = `${y}px`;
+        document.getElementById('entities-layer').appendChild(proj);
+
+        projectiles.push({
+            element: proj,
+            x: x,
+            y: y,
+            vx: direction * (isSpecial ? 12 : 8),
+            vy: 0,
+            type: type,
+            isSpecial: isSpecial,
+            damage: isSpecial ? 25 : 5
+        });
+    }
+
+    function createExplosion(x, y, color) {
+        const exp = document.createElement('div');
+        exp.className = 'explosion';
+        exp.style.left = `${x - 30}px`;
+        exp.style.top = `${y - 30}px`;
+        exp.style.background = `radial-gradient(circle, #fff, ${color}, transparent)`;
+        document.getElementById('entities-layer').appendChild(exp);
+        setTimeout(() => exp.remove(), 500);
+    }
+
+    function showDamage(x, y, amount) {
+        const dmg = document.createElement('div');
+        dmg.className = 'damage-text';
+        dmg.innerText = `-${amount}`;
+        dmg.style.left = `${x}px`;
+        dmg.style.top = `${y}px`;
+        document.getElementById('entities-layer').appendChild(dmg);
+        setTimeout(() => dmg.remove(), 1000);
+    }
+
+    function startGame(selectedMode) {
+        mode = selectedMode;
+        document.getElementById('menu-screen').style.display = 'none';
+        document.getElementById('entities-layer').innerHTML = '';
+        
+        // Reset Stats
+        entities = [];
+        projectiles = [];
+        
+        // Create Players
+        const p1 = new Entity(100, CONFIG.arenaHeight/2 - 50, 'eva', true);
+        entities.push(p1);
+
+        if (mode === 'pve') {
+            const cpu = new Entity(CONFIG.arenaWidth - 160, CONFIG.arenaHeight/2 - 50, 'alien', false);
+            entities.push(cpu);
+        } else {
+            const p2 = new Entity(CONFIG.arenaWidth - 160, CONFIG.arenaHeight/2 - 50, 'alien', false);
+            entities.push(p2);
+        }
+
+        gameRunning = true;
+        gameLoop();
+    }
+
+    function endGame(message) {
+        gameRunning = false;
+        alert(message);
+        document.getElementById('menu-screen').style.display = 'flex';
+        document.querySelector('#menu-screen h1').innerText = message;
+    }
+
+    function gameLoop() {
+        if (!gameRunning) return;
+
+        frameCount++;
+        const p1 = entities[0];
+        const p2 = entities[1];
+
+        // --- Player 1 Controls ---
+        let dx1 = 0, dy1 = 0;
+        if (keys['ArrowUp']) dy1 = -1;
+        if (keys['ArrowDown']) dy1 = 1;
+        if (keys['ArrowLeft']) dx1 = -1;
+        if (keys['ArrowRight']) dx1 = 1;
+        
+        if (dx1 !== 0 || dy1 !== 0) p1.move(dx1, dy1);
+        
+        if (keys['ControlRight']) p1.shoot(false);
+        if (keys['Numpad0']) p1.shoot(true);
+
+        // --- Player 2 / CPU Controls ---
+        if (mode === 'pvp') {
+            let dx2 = 0, dy2 = 0;
+            if (keys['KeyW']) dy2 = -1;
+            if (keys['KeyS']) dy2 = 1;
+            if (keys['KeyA']) dx2 = -1;
+            if (keys['KeyD']) dx2 = 1;
+            
+            if (dx2 !== 0 || dy2 !== 0) p2.move(dx2, dy2);
+            
+            if (keys['ControlLeft']) p2.shoot(false);
+            if (keys['Space']) p2.shoot(true);
+        } else {
+            // Simple AI
+            const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+            let aiDx = 0, aiDy = 0;
+
+            // Move towards player but keep some distance
+            if (dist > 300) {
+                aiDx = p1.x > p2.x ? 1 : -1;
+                aiDy = p1.y > p2.y ? 1 : -1;
+            } else if (dist < 150) {
+                aiDx = p1.x > p2.x ? -1 : 1; // Back away
+            }
+            
+            // Random strafe
+            if (Math.random() < 0.02) aiDy = (Math.random() > 0.5 ? 1 : -1);
+
+            p2.move(aiDx, aiDy);
+
+            // Aim and shoot
+            if (Math.abs(p1.y - p2.y) < 50) {
+                if (Math.random() < 0.05) p2.shoot(false);
+                if (Math.random() < 0.01) p2.shoot(true);
+            }
+        }
+
+        // Cooldown management
+        [p1, p2].forEach(e => {
+            if (e.cooldown > 0) e.cooldown--;
+            if (e.specialCooldown > 0) e.specialCooldown--;
+        });
+
+        // Update Projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            let p = projectiles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.element.style.left = `${p.x}px`;
+            p.element.style.top = `${p.y}px`;
+
+            // Remove if off screen
+            if (p.x < 0 || p.x > CONFIG.arenaWidth) {
+                p.element.remove();
+                projectiles.splice(i, 1);
+                continue;
+            }
+
+            // Collision Detection
+            let hit = false;
+            for (let e of entities) {
+                if (e.type !== p.type) { // Hit enemy
+                    if (p.x > e.x && p.x < e.x + 60 && p.y > e.y && p.y < e.y + 100) {
+                        e.takeDamage(p.damage);
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hit) {
+                p.element.remove();
+                projectiles.splice(i, 1);
+            }
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Handle resize
+    window.addEventListener('resize', () => {
+        CONFIG.arenaWidth = window.innerWidth;
+        CONFIG.arenaHeight = window.innerHeight;
+        document.getElementById('game-container').style.backgroundSize = `${40}px ${40}px`;
+    });
+
+</script>
+</body>
+</html>
