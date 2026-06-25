@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mecha vs Aliens - Battle Arena</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            width: 900px;
+            height: 600px;
+            background: linear-gradient(180deg, #0a0a1a 0%, #1a1a3a 100%);
+            border: 3px solid #00ff88;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+            overflow: hidden;
+        }
+
+        .battlefield {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    90deg,
+                    transparent 0px,
+                    transparent 50px,
+                    rgba(0, 255, 136, 0.1) 50px,
+                    rgba(0, 255, 136, 0.1) 51px
+                ),
+                repeating-linear-gradient(
+                    0deg,
+                    transparent 0px,
+                    transparent 50px,
+                    rgba(0, 255, 136, 0.1) 50px,
+                    rgba(0, 255, 136, 0.1) 51px
+                );
+        }
+
+        .character {
+            position: absolute;
+            width: 80px;
+            height: 120px;
+            transition: all 0.1s ease;
+            cursor: pointer;
+        }
+
+        .mech {
+            background: linear-gradient(180deg, #8b00ff 0%, #4b0082 50%, #2d004d 100%);
+            border: 2px solid #00ff88;
+            border-radius: 10px 10px 5px 5px;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+        }
+
+        .mech::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 30px;
+            background: linear-gradient(180deg, #00ff88 0%, #00cc6a 100%);
+            border-radius: 50% 50% 0 0;
+            border: 2px solid #00ff88;
+        }
+
+        .mech::after {
+            content: '';
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 20px;
+            background: linear-gradient(90deg, #ff0000 0%, #8b0000 50%, #ff0000 100%);
+            border-radius: 5px;
+            animation: glow 1s infinite alternate;
+        }
+
+        .alien {
+            background: linear-gradient(180deg, #ff4444 0%, #cc0000 50%, #8b0000 100%);
+            border: 2px solid #ff6600;
+            border-radius: 50% 50% 10px 10px;
+            box-shadow: 0 0 20px rgba(255, 102, 0, 0.5);
+        }
+
+        .alien::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 25px;
+            background: linear-gradient(180deg, #ffff00 0%, #ffcc00 100%);
+            border-radius: 50%;
+            border: 2px solid #ff6600;
+        }
+
+        .alien::after {
+            content: '';
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70px;
+            height: 15px;
+            background: linear-gradient(90deg, #00ff00 0%, #00cc00 50%, #00ff00 100%);
+            border-radius: 10px;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 10px #ff0000; }
+            to { box-shadow: 0 0 30px #ff0000, 0 0 50px #ff0000; }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes attack {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes hit {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+            100% { transform: translateX(0); }
+        }
+
+        .attack-animation {
+            animation: attack 0.3s ease;
+        }
+
+        .hit-animation {
+            animation: hit 0.4s ease;
+        }
+
+        .health-bar {
+            position: absolute;
+            top: 20px;
+            width: 300px;
+            height: 30px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #00ff88;
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .health-bar.enemy {
+            right: 20px;
+            border-color: #ff6600;
+        }
+
+        .health-bar.player {
+            left: 20px;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff88 0%, #00cc6a 100%);
+            transition: width 0.3s ease;
+            border-radius: 15px;
+        }
+
+        .health-fill.enemy {
+            background: linear-gradient(90deg, #ff6600 0%, #ff4400 100%);
+        }
+
+        .health-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-weight: bold;
+            font-size: 14px;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+        }
+
+        .btn-attack {
+            background: linear-gradient(180deg, #ff4444 0%, #cc0000 100%);
+            color: white;
+            border: 2px solid #ff6600;
+        }
+
+        .btn-special {
+            background: linear-gradient(180deg, #00ff88 0%, #00cc6a 100%);
+            color: black;
+            border: 2px solid #00ff88;
+        }
+
+        .btn-defend {
+            background: linear-gradient(180deg, #4444ff 0%, #0000cc 100%);
+            color: white;
+            border: 2px solid #6666ff;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .menu h1 {
+            font-size: 48px;
+            margin-bottom: 30px;
+            background: linear-gradient(90deg, #00ff88, #00cc6a, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(0, 255, 136, 0.5);
+            animation: titleGlow 2s infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            from { text-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+            to { text-shadow: 0 0 50px rgba(0, 255, 136, 0.8), 0 0 80px rgba(0, 255, 136, 0.6); }
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .btn-large {
+            padding: 15px 40px;
+            font-size: 20px;
+            min-width: 250px;
+        }
+
+        .game-info {
+            position: absolute;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            font-size: 18px;
+            color: #00ff88;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+
+        .damage-number {
+            position: absolute;
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff0000;
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+            animation: floatUp 1s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-50px) scale(1.5);
+            }
+        }
+
+        .projectile {
+            position: absolute;
+            width: 20px;
+            height: 10px;
+            background: linear-gradient(90deg, #00ff88, #ffffff);
+            border-radius: 5px;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.8);
+            pointer-events: none;
+        }
+
+        .alien-projectile {
+            background: linear-gradient(90deg, #ff6600, #ffff00);
+            box-shadow: 0 0 15px rgba(255, 102, 0, 0.8);
+        }
+
+        .winner-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 64px;
+            font-weight: bold;
+            text-align: center;
+            z-index: 300;
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.8);
+            animation: winnerPulse 1s infinite alternate;
+        }
+
+        @keyframes winnerPulse {
+            from { transform: translate(-50%, -50%) scale(1); }
+            to { transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        .mode-select {
+            margin-bottom: 30px;
+            font-size: 24px;
+            color: #00ff88;
+        }
+
+        .character-select {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .char-option {
+            padding: 20px;
+            border: 3px solid #00ff88;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        .char-option:hover, .char-option.selected {
+            background: rgba(0, 255, 136, 0.3);
+            transform: scale(1.05);
+        }
+
+        .instructions {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            font-size: 14px;
+            color: #aaa;
+            max-width: 600px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="battlefield" id="battlefield">
+            <!-- Game elements will be added here -->
+        </div>
+
+        <div class="health-bar player" id="playerHealthBar">
+            <div class="health-fill" id="playerHealthFill"></div>
+            <div class="health-text">PLAYER: <span id="playerHealthText">100/100</span></div>
+        </div>
+
+        <div class="health-bar enemy" id="enemyHealthBar">
+            <div class="health-fill enemy" id="enemyHealthFill"></div>
+            <div class="health-text">ENEMY: <span id="enemyHealthText">100/100</span></div>
+        </div>
+
+        <div class="game-info" id="gameInfo">SELECT YOUR FIGHTER</div>
+
+        <div class="controls" id="controls" style="display: none;">
+            <button class="btn btn-attack" id="attackBtn">⚔️ Attack</button>
+            <button class="btn btn-special" id="specialBtn">🌟 Special</button>
+            <button class="btn btn-defend" id="defendBtn">🛡️ Defend</button>
+        </div>
+
+        <div class="instructions" id="instructions">
+            Use the buttons below or press A (Attack), S (Special), D (Defend) to control your character
+        </div>
+
+        <div class="menu" id="mainMenu">
+            <h1>MECHA VS ALIENS</h1>
+            <div class="mode-select">CHOOSE GAME MODE</div>
+            <div class="menu-buttons">
+                <button class="btn btn-large btn-special" id="pvpBtn">👥 Player vs Player</button>
+                <button class="btn btn-large btn-attack" id="pvcBtn">🤖 Player vs Computer</button>
+            </div>
+        </div>
+
+        <div class="menu" id="characterSelect" style="display: none;">
+            <h1>SELECT CHARACTER</h1>
+            <div class="character-select">
+                <div class="char-option selected" data-char="mech1">
+                    <h3>Purple Mech</h3>
+                    <p>High Attack</p>
+                </div>
+                <div class="char-option" data-char="mech2">
+                    <h3>Green Mech</h3>
+                    <p>Balanced</p>
+                </div>
+                <div class="char-option" data-char="mech3">
+                    <h3>Red Mech</h3>
+                    <p>High Speed</p>
+                </div>
+            </div>
+            <button class="btn btn-large btn-special" id="startGameBtn">START BATTLE</button>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        const gameState = {
+            mode: null, // 'pvp' or 'pvc'
+            playerChar: 'mech1',
+            enemyChar: 'alien1',
+            playerHealth: 100,
+            enemyHealth: 100,
+            playerMaxHealth: 100,
+            enemyMaxHealth: 100,
+            isPlayerTurn: true,
+            gameActive: false,
+            playerStats: {
+                mech1: { attack: 15, special: 25, defense: 10, speed: 8 },
+                mech2: { attack: 12, special: 20, defense: 12, speed: 10 },
+                mech3: { attack: 10, special: 18, defense: 8, speed: 15 }
+            },
+            enemyStats: {
+                alien1: { attack: 14, special: 22, defense: 9, speed: 9 },
+                alien2: { attack: 11, special: 19, defense: 11, speed: 12 },
+                alien3: { attack: 16, special: 24, defense: 7, speed: 7 }
+            }
+        };
+
+        // DOM Elements
+        const battlefield = document.getElementById('battlefield');
+        const mainMenu = document.getElementById('mainMenu');
+        const characterSelect = document.getElementById('characterSelect');
+        const controls = document.getElementById('controls');
+        const gameInfo = document.getElementById('gameInfo');
+        const instructions = document.getElementById('instructions');
+        const playerHealthFill = document.getElementById('playerHealthFill');
+        const enemyHealthFill = document.getElementById('enemyHealthFill');
+        const playerHealthText = document.getElementById('playerHealthText');
+        const enemyHealthText = document.getElementById('enemyHealthText');
+
+        let playerElement = null;
+        let enemyElement = null;
+
+        // Character Selection
+        document.querySelectorAll('.char-option').forEach(option => {
+            option.addEventListener('click', () => {
+                document.querySelectorAll('.char-option').forEach(o => o.classList.remove('selected'));
+                option.classList.add('selected');
+                gameState.playerChar = option.dataset.char;
+            });
+        });
+
+        // Mode Selection
+        document.getElementById('pvpBtn').addEventListener('click', () => {
+            gameState.mode = 'pvp';
+            mainMenu.style.display = 'none';
+            characterSelect.style.display = 'flex';
+        });
+
+        document.getElementById('pvcBtn').addEventListener('click', () => {
+            gameState.mode = 'pvc';
+            mainMenu.style.display = 'none';
+            characterSelect.style.display = 'flex';
+        });
+
+        // Start Game
+        document.getElementById('startGameBtn').addEventListener('click', startGame);
+
+        function startGame() {
+            characterSelect.style.display = 'none';
+            controls.style.display = 'flex';
+            instructions.style.display = 'block';
+            
+            // Select random enemy
+            const alienTypes = ['alien1', 'alien2', 'alien3'];
+            gameState.enemyChar = alienTypes[Math.floor(Math.random() * alienTypes.length)];
+            
+            // Reset health
+            gameState.playerHealth = gameState.playerMaxHealth;
+            gameState.enemyHealth = gameState.enemyMaxHealth;
+            updateHealthBars();
+            
+            // Create characters
+            createCharacters();
+            
+            gameState.gameActive = true;
+            gameState.isPlayerTurn = true;
+            gameInfo.textContent = 'BATTLE START! YOUR TURN';
+            
+            // Enable keyboard controls
+            document.addEventListener('keydown', handleKeyPress);
+        }
+
+        function createCharacters() {
+            battlefield.innerHTML = '';
+            
+            // Create player character (Mech)
+            playerElement = document.createElement('div');
+            playerElement.className = 'character mech';
+            playerElement.style.left = '100px';
+            playerElement.style.bottom = '150px';
+            battlefield.appendChild(playerElement);
+            
+            // Create enemy character (Alien)
+            enemyElement = document.createElement('div');
+            enemyElement.className = 'character alien';
+            enemyElement.style.right = '100px';
+            enemyElement.style.bottom = '150px';
+            battlefield.appendChild(enemyElement);
+        }
+
+        function updateHealthBars() {
+            const playerPercent = (gameState.playerHealth / gameState.playerMaxHealth) * 100;
+            const enemyPercent = (gameState.enemyHealth / gameState.enemyMaxHealth) * 100;
+            
+            playerHealthFill.style.width = `${Math.max(0, playerPercent)}%`;
+            enemyHealthFill.style.width = `${Math.max(0, enemyPercent)}%`;
+            
+            playerHealthText.textContent = `${Math.max(0, gameState.playerHealth)}/${gameState.playerMaxHealth}`;
+            enemyHealthText.textContent = `${Math.max(0, gameState.enemyHealth)}/${gameState.enemyMaxHealth}`;
+        }
+
+        function handleKeyPress(e) {
+            if (!gameState.gameActive || !gameState.isPlayerTurn) return;
+            
+            switch(e.key.toLowerCase()) {
+                case 'a':
+                    performAttack();
+                    break;
+                case 's':
+                    performSpecial();
+                    break;
+                case 'd':
+                    performDefend();
+                    break;
+            }
+        }
+
+        // Button Event Listeners
+        document.getElementById('attackBtn').addEventListener('click', performAttack);
+        document.getElementById('specialBtn').addEventListener('click', performSpecial);
+        document.getElementById('defendBtn').addEventListener('click', performDefend);
+
+        function performAttack() {
+            if (!gameState.isPlayerTurn) return;
+            
+            const stats = gameState.playerStats[gameState.playerChar];
+            const damage = Math.floor(stats.attack * (0.8 + Math.random() * 0.4));
+            
+            // Animation
+            playerElement.classList.add('attack-animation');
+            setTimeout(() => playerElement.classList.remove('attack-animation'), 300);
+            
+            // Projectile
+            createProjectile(playerElement, enemyElement, false);
+            
+            setTimeout(() => {
+                applyDamage('enemy', damage);
+                showDamageNumber(damage, enemyElement);
+                endTurn();
+            }, 300);
+        }
+
+        function performSpecial() {
+            if (!gameState.isPlayerTurn) return;
+            
+            const stats = gameState.playerStats[gameState.playerChar];
+            const damage = Math.floor(stats.special * (0.8 + Math.random() * 0.4));
+            
+            // Animation
+            playerElement.classList.add('attack-animation');
+            playerElement.style.boxShadow = '0 0 50px rgba(0, 255, 136, 1)';
+            setTimeout(() => {
+                playerElement.classList.remove('attack-animation');
+                playerElement.style.boxShadow = '';
+            }, 300);
+            
+            // Projectile
+            createProjectile(playerElement, enemyElement, false, true);
+            
+            setTimeout(() => {
+                applyDamage('enemy', damage);
+                showDamageNumber(damage, enemyElement);
+                endTurn();
+            }, 300);
+        }
+
+        function performDefend() {
+            if (!gameState.isPlayerTurn) return;
+            
+            playerElement.style.opacity = '0.7';
+            playerElement.style.borderColor = '#00ffff';
+            
+            setTimeout(() => {
+                playerElement.style.opacity = '1';
+                playerElement.style.borderColor = '';
+                endTurn();
+            }, 500);
+        }
+
+        function createProjectile(from, to, isEnemy, isSpecial = false) {
+            const projectile = document.createElement('div');
+            projectile.className = `projectile ${isEnemy ? 'alien-projectile' : ''}`;
+            
+            const fromRect = from.getBoundingClientRect();
+            const toRect = to.getBoundingClientRect();
+            const battlefieldRect = battlefield.getBoundingClientRect();
+            
+            projectile.style.left = (fromRect.left - battlefieldRect.left + 40) + 'px';
+            projectile.style.top = (fromRect.top - battlefieldRect.top + 60) + 'px';
+            
+            battlefield.appendChild(projectile);
+            
+            const targetX = toRect.left - battlefieldRect.left + 40;
+            const targetY = toRect.top - battlefieldRect.top + 60;
+            const startX = fromRect.left - battlefieldRect.left + 40;
+            const startY = fromRect.top - battlefieldRect.top + 60;
+            
+            const dx = targetX - startX;
+            const dy = targetY - startY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const duration = 300;
+            
+            projectile.style.transition = `all ${duration}ms ease-in`;
+            
+            setTimeout(() => {
+                projectile.style.left = targetX + 'px';
+                projectile.style.top = targetY + 'px';
+            }, 50);
+            
+            setTimeout(() => {
+                projectile.remove();
+            }, duration + 50);
+        }
+
+        function applyDamage(target, damage) {
+            const targetElement = target === 'player' ? playerElement : enemyElement;
+            
+            // Hit animation
+            targetElement.classList.add('hit-animation');
+            setTimeout(() => targetElement.classList.remove('hit-animation'), 400);
+            
+            if (target === 'player') {
+                gameState.playerHealth -= damage;
+            } else {
+                gameState.enemyHealth -= damage;
+            }
+            
+            updateHealthBars();
+            
+            // Check for winner
+            if (gameState.playerHealth <= 0 || gameState.enemyHealth <= 0) {
+                endGame();
+            }
+        }
+
+        function showDamageNumber(damage, element) {
+            const damageNum = document.createElement('div');
+            damageNum.className = 'damage-number';
+            damageNum.textContent = `-${damage}`;
+            
+            const rect = element.getBoundingClientRect();
+            const battlefieldRect = battlefield.getBoundingClientRect();
+            
+            damageNum.style.left = (rect.left - battlefieldRect.left + 20) + 'px';
+            damageNum.style.top = (rect.top - battlefieldRect.top) + 'px';
+            
+            battlefield.appendChild(damageNum);
+            
+            setTimeout(() => damageNum.remove(), 1000);
+        }
+
+        function endTurn() {
+            if (!gameState.gameActive) return;
+            
+            gameState.isPlayerTurn = !gameState.isPlayerTurn;
+            
+            if (gameState.isPlayerTurn) {
+                gameInfo.textContent = 'YOUR TURN';
+            } else {
+                gameInfo.textContent = 'ENEMY TURN';
+                if (gameState.mode === 'pvc') {
+                    setTimeout(computerTurn, 1000);
+                }
+            }
+        }
+
+        function computerTurn() {
+            if (!gameState.gameActive) return;
+            
+            const stats = gameState.enemyStats[gameState.enemyChar];
+            const action = Math.random();
+            
+            if (action < 0.6) {
+                // Attack
+                const damage = Math.floor(stats.attack * (0.8 + Math.random() * 0.4));
+                enemyElement.classList.add('attack-animation');
+                setTimeout(() => enemyElement.classList.remove('attack-animation'), 300);
+                
+                createProjectile(enemyElement, playerElement, true);
+                
+                setTimeout(() => {
+                    applyDamage('player', damage);
+                    showDamageNumber(damage, playerElement);
+                    endTurn();
+                }, 300);
+            } else if (action < 0.85) {
+                // Special
+                const damage = Math.floor(stats.special * (0.8 + Math.random() * 0.4));
+                enemyElement.classList.add('attack-animation');
+                enemyElement.style.boxShadow = '0 0 50px rgba(255, 102, 0, 1)';
+                setTimeout(() => {
+                    enemyElement.classList.remove('attack-animation');
+                    enemyElement.style.boxShadow = '';
+                }, 300);
+                
+                createProjectile(enemyElement, playerElement, true, true);
+                
+                setTimeout(() => {
+                    applyDamage('player', damage);
+                    showDamageNumber(damage, playerElement);
+                    endTurn();
+                }, 300);
+            } else {
+                // Defend
+                enemyElement.style.opacity = '0.7';
+                enemyElement.style.borderColor = '#ffff00';
+                setTimeout(() => {
+                    enemyElement.style.opacity = '1';
+                    enemyElement.style.borderColor = '';
+                    endTurn();
+                }, 500);
+            }
+        }
+
+        function endGame() {
+            gameState.gameActive = false;
+            document.removeEventListener('keydown', handleKeyPress);
+            
+            const winnerDisplay = document.createElement('div');
+            winnerDisplay.className = 'winner-display';
+            
+            if (gameState.playerHealth > 0) {
+                winnerDisplay.textContent = '🎉 YOU WIN! 🎉';
+                winnerDisplay.style.color = '#00ff88';
+            } else {
+                winnerDisplay.textContent = '💀 GAME OVER 💀';
+                winnerDisplay.style.color = '#ff4444';
+            }
+            
+            battlefield.appendChild(winnerDisplay);
+            
+            setTimeout(() => {
+                winnerDisplay.remove();
+                showMainMenu();
+            }, 3000);
+        }
+
+        function showMainMenu() {
+            controls.style.display = 'none';
+            instructions.style.display = 'none';
+            mainMenu.style.display = 'flex';
+            battlefield.innerHTML = '';
+        }
+
+        // Initialize
+        updateHealthBars();
+    </script>
+</body>
+</html>
